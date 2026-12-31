@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://citofono-app.netlify.app/sitemap.xml

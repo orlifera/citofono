@@ -5,7 +5,7 @@
 
 **A notch on the side of your Mac's screen for Claude Code: this week's usage, and your sessions.**
 
-Native Swift, for macOS 26 and later on Apple silicon. No permissions needed.
+Native Swift, for macOS 26 and later on Apple silicon. No permissions needed. [citofono-app.netlify.app](https://citofono-app.netlify.app) has the download.
 
 [![Tests](https://raw.githubusercontent.com/orlifera/citofono/badges/tests.svg)](https://github.com/orlifera/citofono/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/citofono/badges/coverage.svg)](#build-it) [![Version](https://raw.githubusercontent.com/orlifera/citofono/badges/version.svg)](https://github.com/orlifera/citofono/releases/latest)
 </div>
@@ -44,6 +44,8 @@ Needs Xcode and XcodeGen (`brew install xcodegen`).
     ./scripts/test.sh       # the tests of Sources/Core; they never launch the app
     ./scripts/install.sh    # builds, installs in /Applications and opens it
 
-Pushing a tag like `v1.0.0` has GitHub build the app and publish it as a release. The download is not notarized, so macOS asks you to allow it in System Settings the first time.
+Pushing a tag like `v1.0.0` has GitHub build the app and publish it as a release. `scripts/deploy-site.sh` then publishes `site/` with it. The download is not notarized, so macOS asks you to allow it in System Settings the first time.
+
+`scripts/pictures.sh` takes the pictures on the page: the real notch with invented sessions, over a plain wall.
 
 `Sources/Core` holds the logic with no interface code: reading a session, the order of the list, the limits and the context, the sizes of the notch and where it sits. `Sources/Notch` draws it, and `Ink.swift` has every colour on it in one place.
