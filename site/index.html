@@ -40,14 +40,12 @@
   footer { padding-block: 28px 40px; font-size: 16px; background: var(--card); border-top: 1px solid #c9d9e6; } footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   @media (max-width: 800px) { .two, .three { grid-template-columns: minmax(0, 1fr); } .head { padding-block: 48px 64px; } .sec { padding-block: 64px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
-.badges a { display: block; line-height: 0; }
 </style>
 </head>
 <body>
 <main>
 <section class="wrap two head">
-  <div><h1>Which session is asking?</h1><p>Citofono is a small piece of glass on the side of your Mac’s screen. It shows how much of this week’s Claude Code plan is used, and tells you when a session needs you.</p><a class="get" href="#install">Get Citofono</a><p class="badges"><a href="https://github.com/orlifera/citofono/actions/workflows/tests.yml"><img src="badges/tests.svg" alt="Tests, latest result" height="24"></a><a href="https://github.com/orlifera/citofono#build-it" title="The share of the app’s logic that the tests run. Windows and calls to macOS aren’t counted."><img src="badges/coverage.svg" alt="Test coverage of the app’s logic" height="24"></a><a href="https://github.com/orlifera/citofono/releases/latest"><img src="badges/version.svg" alt="Latest version" height="24"></a></p></div>
+  <div><h1>Which session is asking?</h1><p>Citofono is a small piece of glass on the side of your Mac’s screen. It shows how much of this week’s Claude Code plan is used, and tells you when a session needs you.</p><a class="get" href="#install">Get Citofono</a></div>
   <div class="edge">
     <button type="button" id="notch" aria-pressed="false" aria-label="Open the notch">
       <img src="closed.webp" alt="Citofono closed, beside the edge of the screen: a ring around Claude’s icon filled to 42%, the percentage under it, and a raised hand on the corner" width="800" height="680">
@@ -93,7 +91,7 @@
   </ol><p class="small">To check the download, run <code>shasum -a 256 ~/Downloads/Citofono.zip</code>. It should print <code>SHA_PLACEHOLDER</code></p></div>
 </div></section>
 </main>
-<footer><div class="wrap"><a href="https://github.com/orlifera/citofono">Source on GitHub</a><a href="https://portineria-app.netlify.app/">Portineria, the dev servers on your Mac</a><a href="https://cornice-app.netlify.app/">Cornice, a glass bar for your Mac</a></div></footer>
+<footer><div class="wrap"><a href="https://github.com/orlifera/citofono">Source on GitHub</a><a href="https://portineria-app.netlify.app/">Portineria, the dev servers on your Mac</a><a href="https://cornice-app.netlify.app/">Cornice, a glass bar for your Mac</a><span>Made by Orlando Ferazzani</span><a href="https://github.com/orlifera">GitHub</a><a href="https://orlandoferazzani.dev/">Portfolio</a></div></footer>
 <script>
   // Two pictures of the app at the same spot. It opens by itself a moment after the page, as it does when a session
   // starts to ask; then the pointer opens and closes it, as on the Mac. A tap or a key does too.

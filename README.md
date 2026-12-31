@@ -49,3 +49,7 @@ Pushing a tag like `v1.0.0` has GitHub build the app and publish it as a release
 `scripts/pictures.sh` takes the pictures on the page: the real notch with invented sessions, over a plain wall.
 
 `Sources/Core` holds the logic with no interface code: reading a session, the order of the list, the limits and the context, the sizes of the notch and where it sits. `Sources/Notch` draws it, and `Ink.swift` has every colour on it in one place.
+
+## License
+
+[MIT](LICENSE).
