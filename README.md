@@ -7,7 +7,6 @@
 
 Native Swift, for macOS 26 and later on Apple silicon. No permissions needed. [citofono-app.netlify.app](https://citofono-app.netlify.app) has the download.
 
-[![Tests](https://raw.githubusercontent.com/orlifera/citofono/badges/tests.svg)](https://github.com/orlifera/citofono/actions/workflows/tests.yml) [![Core coverage](https://raw.githubusercontent.com/orlifera/citofono/badges/coverage.svg)](#build-it) [![Version](https://raw.githubusercontent.com/orlifera/citofono/badges/version.svg)](https://github.com/orlifera/citofono/releases/latest)
 </div>
 
 Closed, it is a small piece of glass beside the edge of the screen: a ring that fills with this week's usage of your plan, around Claude's icon, with the percentage under it. A mark on the ring says what your sessions are doing: a raised hand when one asks you something, three dots while they work, a tick when they wait for you.
