@@ -1,6 +1,7 @@
 #!/bin/bash
-# Takes the pictures of the notch for the landing page, with invented sessions, into build/pictures.
-#   scripts/pictures.sh        needs a Debug build, and the terminal allowed to record the screen
+# Takes the pictures of the notch for the landing page, with invented sessions: whole into build/pictures,
+# and cut for the page into site/.
+#   scripts/pictures.sh        needs a Debug build, magick and cwebp, and the terminal allowed to record the screen
 # The notch is Liquid Glass, which only the screen itself draws. So the real app runs on the left edge over a
 # plain wall (scripts/backdrop.swift), and only that piece of the screen is photographed. The glass follows the
 # appearance of the Mac, so the pictures are dark on a Mac set to dark.
@@ -26,4 +27,7 @@ shot() { # name, sessions, open?
 shot closed 4
 shot open 4 open
 shot quiet 0 open
-echo "Pictures in $OUT"
+# For the page, in pixels: the closed and the open notch cut at the same spot, so that one fades into the other.
+cut() { magick "$OUT/$1.png" -crop "$2" +repage "$DATA/$1.png" 2>/dev/null && cwebp -quiet -q 86 "$DATA/$1.png" -o "site/$1.webp"; }
+cut closed 800x680+0+160; cut open 800x680+0+160; cut quiet 800x440+0+280
+echo "Pictures in $OUT and site/. Look at them before you publish: site/share.jpg is a picture of the top of the page, taken apart."
