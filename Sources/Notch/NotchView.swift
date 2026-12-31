@@ -18,7 +18,7 @@ struct NotchView: View {
         var size = state.open ? Notch.opened(sessions: all.count) : Notch.closed(sessions: all.count)
         let _ = { if state.calling && !state.open { size.width += 10 } }()
         ZStack(alignment: .topTrailing) {
-            NotchShape(radius: state.open ? 22 : 13).fill(Ink.surface)
+            NotchShape(radius: state.open ? 22 : 13).fill(Ink.surface).overlay(NotchShape(radius: state.open ? 22 : 13).stroke(Ink.line, lineWidth: 1)) // the line keeps its outline on a dark window
             Group { if state.open { list(all, lead) } else { tab(all, lead) } }
                 .padding(.vertical, Notch.ear).scaleEffect(x: left ? -1 : 1) // the shape is mirrored for the left edge, its content is not
         }
