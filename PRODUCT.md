@@ -8,4 +8,4 @@ A notch on the side of the Mac's screen for Claude Code sessions.
 - **Scene:** beside the edge of a laptop or desk display, day and night, over whatever wallpaper and windows are there. It is Liquid Glass with the system's own colours, so it follows the appearance.
 - **States:** asks you (permission or question), working, waiting for you (finished or ready), no sessions, nothing records sessions, no usage reading yet.
 - **Must not:** steal clicks from the windows beside it, move windows, show over a full screen app, or change the session files it reads.
-- **Assumptions (from the brief, not confirmed):** right edge by default, vertical centre; the session data comes from the files Grafite's hooks keep; usage and context from what the status line saves. The mark for the sessions on the closed ring is our call: the brief asked for the gauge only.
+- **Assumptions (from the brief, not confirmed):** right edge by default, vertical centre; the session data comes from the files the session hooks keep; usage and context from what the status line saves. The mark for the sessions on the closed ring is our call: the brief asked for the gauge only.

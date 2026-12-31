@@ -29,7 +29,7 @@ Both add a line of Citofono's to `~/.claude/settings.json`, and Turn Off takes i
 
 `Citofono --citofono-setup on` (or `off`) does the same from a script.
 
-If [Grafite](https://github.com/filippogiovannoni/grafite) is on the Mac, Citofono also shows the sessions it records, and only reads its files. Claude's icon is taken from the Claude app on the Mac while Citofono runs; without the app there is a spark in its place.
+Claude's icon is taken from the Claude app on the Mac while Citofono runs; without the app there is a spark in its place.
 
 ## What it does not do
 

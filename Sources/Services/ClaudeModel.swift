@@ -1,8 +1,8 @@
 import AppKit
 import Observation
 
-/// The Claude Code sessions that are open on this Mac: the ones Citofono's own hook follows, and the ones Grafite records
-/// if that app is here. Grafite's files are only read.
+/// The Claude Code sessions that are open on this Mac: the ones Citofono's own hook follows, and the ones another
+/// app's hooks record, if it is here. Those files are only read.
 @MainActor @Observable final class ClaudeModel {
     static let shared = ClaudeModel()
     private(set) var sessions: [ClaudeSession] = []
