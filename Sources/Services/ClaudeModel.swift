@@ -1,7 +1,8 @@
 import AppKit
 import Observation
 
-/// The Claude Code sessions that are open on this Mac. Reads the files and never changes them.
+/// The Claude Code sessions that are open on this Mac: the ones Citofono's own hook follows, and the ones Grafite records
+/// if that app is here. Grafite's files are only read.
 @MainActor @Observable final class ClaudeModel {
     static let shared = ClaudeModel()
     private(set) var sessions: [ClaudeSession] = []
@@ -43,9 +44,14 @@ import Observation
             if r != readings { readings = r }
         }
         let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
-        if (all != nil) != recorded { recorded = all != nil }
+        let own = ((try? FileManager.default.contentsOfDirectory(at: Commands.sessions, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.prefix(64).compactMap { u in (try? Data(contentsOf: u)).flatMap(SessionFile.read).map { (u, $0) } }
+        // A session that ended without saying so, for example in a crash: its file is ours to take away.
+        for (u, s) in own where !Processes.alive(s.pid) { try? FileManager.default.removeItem(at: u) }
+        let mine = own.map(\.1.session), known = all != nil || ClaudeSettings.shared.hooked
+        if known != recorded { recorded = known }
         // A file can outlive its session, for example after a crash: the process tells.
-        let live = Claude.sorted((all ?? []).filter { $0.pathExtension == "json" }.prefix(64).compactMap { (try? Data(contentsOf: $0)).flatMap(ClaudeSession.parse) }.filter { kill($0.pid, 0) == 0 || errno == EPERM })
+        let theirs = (all ?? []).filter { $0.pathExtension == "json" }.prefix(64).compactMap { (try? Data(contentsOf: $0)).flatMap(ClaudeSession.parse) }.filter { s in !mine.contains { $0.id == s.id } }
+        let live = Claude.sorted((mine + theirs).filter { Processes.alive($0.pid) })
         if live != sessions {
             let before = Set(sessions.filter { $0.state == .asking }.map(\.id))
             let new = live.filter { $0.state == .asking && !before.contains($0.id) }

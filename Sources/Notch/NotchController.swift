@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 import SwiftUI
 
 /// The window of the notch: as large as the open notch, clear, and deaf to the mouse except while the pointer is on the
@@ -52,7 +51,7 @@ import SwiftUI
         ticks += 1; if ticks % 6 == 1, !sample { let c = FixedSpace.fullScreen; if c != covered { covered = c; panel.alphaValue = c ? 0 : 1; if c { close() } } }
         if covered { return }
         // A session asks: the notch opens by itself and stays a while, so that the question is seen without going to look for it.
-        if m.calls != calls { calls = m.calls; held = .now.addingTimeInterval(8); if !state.open { state.open = true; left = nil; entered = nil; panel.ignoresMouseEvents = false } }
+        if m.calls != calls { calls = m.calls; if store.state.opens { held = .now.addingTimeInterval(8) }; if store.state.opens, !state.open { state.open = true; left = nil; entered = nil; panel.ignoresMouseEvents = false } }
         if !state.open {
             // Not during a drag along the edge, and not for a pointer that only passes: it has to stay a moment.
             guard !down, Notch.hit(shape(open: false), left: store.state.left, reach: 6).contains(at) else { entered = nil; return }
@@ -67,20 +66,10 @@ import SwiftUI
     // MARK: Menu
 
     private func menu() {
-        let m = NSMenu(), s = store.state
-        func add(_ title: String, _ on: Bool, _ action: Selector) { let i = NSMenuItem(title: title, action: action, keyEquivalent: ""); i.target = self; i.state = on ? .on : .off; m.addItem(i) }
-        add("On the Left Edge", s.left, #selector(toLeft)); add("On the Right Edge", !s.left, #selector(toRight)); m.addItem(.separator())
-        add("Near the Top", s.along < 0.34, #selector(toTop)); add("In the Middle", s.along >= 0.34 && s.along <= 0.66, #selector(toMiddle)); add("Near the Bottom", s.along > 0.66, #selector(toBottom)); m.addItem(.separator())
-        add("Notify When Claude Asks", s.notify, #selector(notify)); add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(login)); m.addItem(.separator())
-        add("Quit Citofono", false, #selector(quit))
+        let m = NSMenu()
+        for (title, action) in [("Settings…", #selector(settings)), ("Quit Citofono", #selector(quit))] { let i = NSMenuItem(title: title, action: action, keyEquivalent: ""); i.target = self; m.addItem(i) }
         m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
-    @objc private func toLeft() { store.update { $0.left = true } }
-    @objc private func toRight() { store.update { $0.left = false } }
-    @objc private func toTop() { store.update { $0.along = 0.18 } }
-    @objc private func toMiddle() { store.update { $0.along = 0.5 } }
-    @objc private func toBottom() { store.update { $0.along = 0.82 } }
-    @objc private func notify() { store.update { $0.notify.toggle() } }
-    @objc private func login() { if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() } else { try? SMAppService.mainApp.register() } }
+    @objc private func settings() { close(); SettingsWindow.show() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

@@ -61,6 +61,52 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Usage.resets(ends, now: ends.addingTimeInterval(-600)), "resets in 10 min"); XCTAssertEqual(Usage.resets(ends, now: ends.addingTimeInterval(-5)), "resets in 1 min")
         XCTAssertEqual(Usage.resets(ends, now: ends), ""); XCTAssertEqual(Usage.resets(nil, now: at), "")
     }
+    func testHook() throws {
+        func event(_ name: String, _ more: [String: Any] = [:]) -> Hook.Event { Hook.Event.read(try! JSONSerialization.data(withJSONObject: ["session_id": "s1", "hook_event_name": name, "cwd": "/work/shop"].merging(more) { $1 }))! }
+        let t = Date(timeIntervalSince1970: 1_000), later = t.addingTimeInterval(60)
+        for bad in ["oops", #"{"hook_event_name":"Stop"}"#, #"{"session_id":"../x","hook_event_name":"Stop"}"#, #"{"session_id":"s1"}"#] { XCTAssertNil(Hook.Event.read(Data(bad.utf8))) }
+        let born = try XCTUnwrap(Hook.apply(event("SessionStart"), to: nil, app: "com.example.term", pid: 500, now: t))
+        XCTAssertEqual(born, SessionFile(id: "s1", state: .idle, folder: "/work/shop", app: "com.example.term", pid: 500, first: nil, turn: nil, event: t))
+        let asked = try XCTUnwrap(Hook.apply(event("UserPromptSubmit", ["prompt": "  fix the cart\nand the rest"]), to: born, app: nil, pid: 501, now: later))
+        XCTAssertEqual(asked.state, .working); XCTAssertEqual(asked.first, "fix the cart"); XCTAssertEqual(asked.turn, later); XCTAssertEqual(asked.app, "com.example.term", "an event without the app keeps the one known"); XCTAssertEqual(asked.pid, 501)
+        XCTAssertEqual(Hook.apply(event("UserPromptSubmit", ["prompt": "again"]), to: asked, app: nil, pid: 501, now: later)?.first, "fix the cart", "the first thing asked stays")
+        XCTAssertNil(Hook.apply(event("UserPromptSubmit", ["prompt": "\n"]), to: born, app: nil, pid: 501, now: later)?.first)
+        let asks = try XCTUnwrap(Hook.apply(event("Notification", ["notification_type": "permission_prompt"]), to: asked, app: nil, pid: 501, now: later)); XCTAssertEqual(asks.state, .asking)
+        XCTAssertEqual(Hook.apply(event("Notification", ["notification_type": "elicitation_dialog"]), to: asked, app: nil, pid: 501, now: later)?.state, .asking)
+        XCTAssertEqual(Hook.apply(event("Notification", ["notification_type": "idle_prompt"]), to: asks, app: nil, pid: 501, now: later)?.state, .asking, "a question stays a question")
+        XCTAssertEqual(Hook.apply(event("Notification", ["notification_type": "idle_prompt"]), to: asked, app: nil, pid: 501, now: later)?.state, .idle)
+        XCTAssertEqual(Hook.apply(event("Notification", ["notification_type": "other"]), to: asks, app: nil, pid: 501, now: later.addingTimeInterval(9)), asks, "a notice we do not know changes nothing")
+        let answered = try XCTUnwrap(Hook.apply(event("PostToolUse"), to: asks, app: nil, pid: 501, now: later.addingTimeInterval(5))); XCTAssertEqual(answered.state, .working); XCTAssertEqual(answered.turn, later, "the turn began when it was asked")
+        XCTAssertEqual(Hook.apply(event("PreToolUse"), to: born, app: nil, pid: 501, now: later)?.turn, later); XCTAssertEqual(Hook.apply(event("PreToolUse"), to: answered, app: nil, pid: 501, now: t)?.event, t)
+        let done = try XCTUnwrap(Hook.apply(event("Stop"), to: answered, app: nil, pid: 501, now: later)); XCTAssertEqual(done.state, .idle); XCTAssertNil(done.turn)
+        XCTAssertNil(Hook.apply(event("SessionEnd"), to: done, app: nil, pid: 501, now: later)); XCTAssertEqual(Hook.apply(event("Mystery"), to: done, app: nil, pid: 9, now: t), done); XCTAssertNil(Hook.apply(event("Mystery"), to: nil, app: nil, pid: 9, now: t))
+        XCTAssertEqual(Hook.apply(Hook.Event(id: "s2", name: "Stop", folder: "/late", prompt: nil, notice: nil), to: SessionFile(id: "s2", state: .working, folder: "", app: nil, pid: 3, first: nil, turn: t, event: t), app: nil, pid: 3, now: t)?.folder, "/late")
+        XCTAssertEqual(SessionFile.read(asked.data), asked); XCTAssertNil(SessionFile.read(Data("oops".utf8)))
+        XCTAssertEqual(asked.session, ClaudeSession(id: "s1", state: .working, folder: "/work/shop", app: "com.example.term", pid: 501, first: "fix the cart", since: later)); XCTAssertEqual(done.session.since, later)
+        var odd = asked; odd.turn = nil; XCTAssertEqual(odd.session.since, later)
+    }
+    func testSetup() throws {
+        let bin = "/Applications/Citofono.app/Contents/MacOS/Citofono", other: [String: Any] = ["hooks": [["type": "command", "command": "say hi"]]]
+        let start: [String: Any] = ["model": "x", "hooks": ["Stop": [other], "Other": [other]], "statusLine": ["type": "command", "command": "sh ~/line.sh 'a b'", "padding": 0]]
+        XCTAssertFalse(Setup.hooked(start, binary: bin)); XCTAssertFalse(Setup.hooked([:], binary: bin))
+        let on = Setup.addHooks(start, binary: bin), hooks = try XCTUnwrap(on["hooks"] as? [String: [[String: Any]]])
+        XCTAssertTrue(Setup.hooked(on, binary: bin)); XCTAssertFalse(Setup.hooked(on, binary: "/elsewhere/Citofono"), "a copy of the app somewhere else is not this one")
+        XCTAssertEqual(Set(hooks.keys), Set(Hook.events + ["Other"])); XCTAssertEqual(hooks["Stop"]?.count, 2, "after the hook that was there"); XCTAssertEqual(on["model"] as? String, "x")
+        XCTAssertEqual((Setup.addHooks(Setup.addHooks(on, binary: "/old/Citofono"), binary: bin)["hooks"] as? [String: [Any]])?["Stop"]?.count, 2, "turning it on again does not add a second one")
+        XCTAssertEqual(Setup.removeHooks(on) as NSDictionary, start as NSDictionary); XCTAssertNil(Setup.removeHooks(Setup.addHooks([:], binary: bin))["hooks"]); XCTAssertEqual(Setup.removeHooks(["hooks": ["Stop": "odd"]]) as NSDictionary, ["hooks": ["Stop": "odd"]] as NSDictionary)
+        let wrapped = Setup.wrapStatus(start, binary: bin), line = try XCTUnwrap(wrapped["statusLine"] as? [String: Any])
+        XCTAssertTrue(Setup.readsStatus(wrapped, binary: bin)); XCTAssertFalse(Setup.readsStatus(start, binary: bin)); XCTAssertEqual(line["padding"] as? Int, 0)
+        XCTAssertEqual(Setup.wrapped(wrapped), "sh ~/line.sh 'a b'"); XCTAssertNil(Setup.wrapped(start))
+        XCTAssertEqual(Setup.wrapStatus(wrapped, binary: bin) as NSDictionary, wrapped as NSDictionary, "wrapping twice keeps the first line, not a wrapping of ours")
+        XCTAssertEqual(Setup.unwrapStatus(wrapped) as NSDictionary, start as NSDictionary); XCTAssertEqual(Setup.unwrapStatus(start) as NSDictionary, start as NSDictionary)
+        let alone = Setup.wrapStatus(["model": "x"], binary: bin); XCTAssertTrue(Setup.readsStatus(alone, binary: bin)); XCTAssertNil(Setup.wrapped(alone)); XCTAssertEqual(Setup.unwrapStatus(alone) as NSDictionary, ["model": "x"] as NSDictionary)
+        XCTAssertTrue(Setup.readsStatus(Setup.wrapStatus(["statusLine": ["type": "command", "command": ""]], binary: bin), binary: bin))
+        XCTAssertEqual(Setup.line(model: "Fable", context: 37.2), "Fable · context 37%"); XCTAssertEqual(Setup.line(model: nil, context: nil), "")
+        let input = Data(#"{"session_id":"s1","model":{"display_name":"M"},"context_window":{"used_percentage":37},"rate_limits":{"seven_day":{"used_percentage":9,"resets_at":2000}}}"#.utf8)
+        let kept = try XCTUnwrap(Setup.reading(input, now: Date(timeIntervalSince1970: 1_500))), r = try XCTUnwrap(Reading.parse(kept.data))
+        XCTAssertEqual(kept.id, "s1"); XCTAssertEqual(r, Reading(id: "s1", context: 37, week: .init(used: 9, ends: Date(timeIntervalSince1970: 2_000)), hours: nil, at: Date(timeIntervalSince1970: 1_500)))
+        XCTAssertNil(Setup.reading(Data(#"{"session_id":"a/b"}"#.utf8), now: .now)); XCTAssertNil(Setup.reading(Data("oops".utf8), now: .now))
+    }
     func testSettings() throws {
         XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)), AppState())
         XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data(#"{"left":true,"along":9}"#.utf8)).along, 1)

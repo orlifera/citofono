@@ -109,7 +109,7 @@ private struct OpenFace: View {
             .padding(.horizontal, 16).frame(height: Notch.head)
             .accessibilityElement(children: .ignore).accessibilityLabel("This week, \(Usage.percent(week?.used)) of the limit used. \(note(week, m.hours, now: m.now))").accessibilityAddTraits(.isHeader)
             if sessions.isEmpty {
-                Text(m.recorded ? "No sessions open. Start Claude Code in a terminal and it shows up here." : "Nothing on this Mac records sessions yet. Citofono reads the files that Grafite's hooks keep.")
+                Text(m.recorded ? "No sessions open. Start Claude Code in a terminal and it shows up here." : "Citofono is not following your sessions yet. Right-click here and open Settings to turn it on.")
                     .font(.system(size: 12)).foregroundStyle(Ink.second).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 16).frame(height: Notch.row, alignment: .top)
             }
             ForEach(sessions.prefix(Notch.most)) { s in SessionRow(session: s) }
