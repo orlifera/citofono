@@ -1,0 +1,52 @@
+import AppKit
+import Observation
+
+/// The Claude Code sessions that are open on this Mac. Reads the files and never changes them.
+@MainActor @Observable final class ClaudeModel {
+    static let shared = ClaudeModel()
+    private(set) var sessions: [ClaudeSession] = []
+    /// False when nothing on this Mac records sessions.
+    private(set) var recorded = false
+    /// Moves on when the sessions change and twice a minute, for "5 min" in the list.
+    private(set) var now = Date.now
+    /// Goes up when a session starts to ask, so the notch can call.
+    private(set) var calls = 0
+    @ObservationIgnored private let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Grafite/Claude", isDirectory: true)
+    @ObservationIgnored private var icons: [String: NSImage] = [:]
+
+    func start() {
+        #if DEBUG
+        if let n = ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"].flatMap(Int.init) { recorded = true; sessions = Array(Self.sample.prefix(n)); return }
+        #endif
+        refresh(); every(2) { [weak self] in self?.refresh() }
+    }
+    private func refresh() {
+        let all = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        if (all != nil) != recorded { recorded = all != nil }
+        // A file can outlive its session, for example after a crash: the process tells.
+        let live = Claude.sorted((all ?? []).filter { $0.pathExtension == "json" }.prefix(64).compactMap { (try? Data(contentsOf: $0)).flatMap(ClaudeSession.parse) }.filter { kill($0.pid, 0) == 0 || errno == EPERM })
+        if live != sessions {
+            let before = Set(sessions.filter { $0.state == .asking }.map(\.id))
+            if live.contains(where: { $0.state == .asking && !before.contains($0.id) }) { calls += 1 }
+            sessions = live; now = .now
+        } else if !live.isEmpty, Date.now.timeIntervalSince(now) >= 30 { now = .now }
+    }
+    /// Brings forward the app the session runs in.
+    func show(_ s: ClaudeSession) { if let id = s.app { NSRunningApplication.runningApplications(withBundleIdentifier: id).first?.activate() } }
+    /// The icon of the app a session runs in: its terminal or editor.
+    func icon(_ s: ClaudeSession) -> NSImage? {
+        guard let id = s.app else { return nil }
+        if let i = icons[id] { return i }
+        guard let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return nil }
+        let i = NSWorkspace.shared.icon(forFile: u.path); icons[id] = i; return i
+    }
+    #if DEBUG
+    /// Invented sessions, for pictures: CITOFONO_SAMPLE says how many.
+    private static let sample: [ClaudeSession] = [
+        .init(id: "1", state: .asking, folder: "/work/shop", app: "com.apple.Terminal", pid: 2, first: "add gift cards to the checkout", since: .now.addingTimeInterval(-140)),
+        .init(id: "2", state: .working, folder: "/work/tide-clock", app: "com.apple.Terminal", pid: 2, first: "the moon phase is a day late", since: .now.addingTimeInterval(-760)),
+        .init(id: "3", state: .idle, folder: "/work/bakery-site", app: "com.apple.dt.Xcode", pid: 2, first: "new opening hours for August", since: .now.addingTimeInterval(-5400)),
+        .init(id: "4", state: .idle, folder: "/work/notes", app: "com.apple.Terminal", pid: 2, first: nil, since: .now.addingTimeInterval(-90000)),
+    ]
+    #endif
+}

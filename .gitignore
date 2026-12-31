@@ -1,0 +1,10 @@
+*.xcodeproj/
+build/
+dist/
+.DS_Store
+.env*
+state.json
+site/dist/
+.netlify/
+windows/**/bin/
+windows/**/obj/
