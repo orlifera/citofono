@@ -40,13 +40,15 @@
   footer { padding-block: 28px 40px; font-size: 16px; background: var(--card); border-top: 1px solid #c9d9e6; } footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; } footer a { display: inline-flex; align-items: center; min-height: 44px; }
   @media (max-width: 800px) { .two, .three { grid-template-columns: minmax(0, 1fr); } .head { padding-block: 48px 64px; } .sec { padding-block: 64px; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.badges a { display: block; line-height: 0; }
   @media (max-width: 600px) { footer span:last-of-type { flex-basis: 100%; } }
 </style>
 </head>
 <body>
 <main>
 <section class="wrap two head">
-  <div><h1>Which session is asking?</h1><p>Citofono is a small piece of glass on the side of your Mac’s screen. It shows how much of this week’s Claude Code plan is used, and tells you when a session needs you.</p><a class="get" href="#install">Get Citofono</a></div>
+  <div><h1>Which session is asking?</h1><p>Citofono is a small piece of glass on the side of your Mac’s screen. It shows how much of this week’s Claude Code plan is used, and tells you when a session needs you.</p><a class="get" href="#install">Get Citofono</a><p class="badges"><a href="https://github.com/orlifera/citofono/actions/workflows/tests.yml"><img src="badges/tests.svg" alt="Tests, latest result" height="24"></a><a href="https://github.com/orlifera/citofono#build-it" title="The share of the app’s logic that the tests run. Windows and calls to macOS aren’t counted."><img src="badges/coverage.svg" alt="Test coverage of the app’s logic" height="24"></a><a href="https://github.com/orlifera/citofono/releases/latest"><img src="badges/version.svg" alt="Latest version" height="24"></a></p></div>
   <div class="edge">
     <button type="button" id="notch" aria-pressed="false" aria-label="Open the notch">
       <img src="closed.webp" alt="Citofono closed, beside the edge of the screen: a ring around Claude’s icon filled to 42%, the percentage under it, and a raised hand on the corner" width="800" height="680">
