@@ -23,6 +23,7 @@ struct NotchView: View {
                 .padding(.vertical, Notch.ear).scaleEffect(x: left ? -1 : 1) // the shape is mirrored for the left edge, its content is not
         }
         .frame(width: size.width, height: size.height + 2 * Notch.ear)
+        .clipShape(NotchShape(radius: state.open ? 22 : 13)) // while it grows, the rows stay inside the black
         .scaleEffect(x: left ? -1 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: left ? .leading : .trailing)
         .animation(still ? .easeOut(duration: 0.12) : .spring(duration: 0.38, bounce: 0.16), value: state.open)

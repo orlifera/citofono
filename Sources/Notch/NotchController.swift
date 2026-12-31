@@ -6,7 +6,7 @@ import SwiftUI
 /// black shape, so that it never takes a click meant for the window beside it.
 @MainActor final class NotchController: NSObject {
     private let panel: NSPanel, state = NotchState()
-    private var left: Date?, calls = 0
+    private var left: Date?, entered: Date?, calls = 0, ticks = 0, covered = false
 
     override init() {
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -15,7 +15,7 @@ import SwiftUI
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle] // not over a full screen app
         panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false; panel.setAccessibilityLabel("Citofono")
         panel.contentView = NSHostingView(rootView: NotchView(state: state, menu: { [weak self] in self?.menu() }))
-        place(); panel.orderFrontRegardless()
+        place(); panel.orderFrontRegardless(); FixedSpace.pin(panel)
         #if DEBUG
         // For pictures: CITOFONO_OPEN keeps the notch open, wherever the pointer is.
         if ProcessInfo.processInfo.environment["CITOFONO_OPEN"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.state.open = true }; return }
@@ -38,15 +38,26 @@ import SwiftUI
         return CGRect(x: store.state.left ? w.minX : w.maxX - s.width, y: w.midY - s.height / 2, width: s.width, height: s.height)
     }
     private func follow() {
-        let m = ClaudeModel.shared, at = NSEvent.mouseLocation, down = NSEvent.pressedMouseButtons != 0
+        let m = ClaudeModel.shared, down = NSEvent.pressedMouseButtons != 0
+        var at = NSEvent.mouseLocation
+        #if DEBUG
+        // For trials: CITOFONO_POINTER=x,y stands in for the pointer; the file named by CITOFONO_REPORT says what happened.
+        if let p = ProcessInfo.processInfo.environment["CITOFONO_POINTER"]?.split(separator: ",").compactMap({ Double($0) }), p.count == 2 { at = CGPoint(x: p[0], y: p[1]) }
+        if let r = ProcessInfo.processInfo.environment["CITOFONO_REPORT"] { try? "open \(state.open) deaf \(panel.ignoresMouseEvents) covered \(covered) tab \(shape(open: false))".write(toFile: r, atomically: true, encoding: .utf8) }
+        #endif
+        // A full screen app has the display to itself.
+        ticks += 1; if ticks % 6 == 1 { let c = FixedSpace.fullScreen; if c != covered { covered = c; panel.alphaValue = c ? 0 : 1; if c { close() } } }
+        if covered { return }
         if m.calls != calls { calls = m.calls; if !state.open { state.calling = true; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.state.calling = false } } }
         if !state.open {
-            // A drag along the edge, for example of a window, does not open it.
-            if !down, Notch.hit(shape(open: false), left: store.state.left, reach: 6).contains(at) { state.open = true; state.calling = false; left = nil; panel.ignoresMouseEvents = false }
+            // Not during a drag along the edge, and not for a pointer that only passes: it has to stay a moment.
+            guard !down, Notch.hit(shape(open: false), left: store.state.left, reach: 6).contains(at) else { entered = nil; return }
+            if let e = entered { if Date.now.timeIntervalSince(e) >= 0.12 { state.open = true; state.calling = false; left = nil; entered = nil; panel.ignoresMouseEvents = false } } else { entered = .now }
         } else if Notch.hit(shape(open: true), left: store.state.left, reach: 14).contains(at) || down { left = nil }
-        else if let l = left { if Date.now.timeIntervalSince(l) > 0.28 { state.open = false; left = nil; panel.ignoresMouseEvents = true } }
+        else if let l = left { if Date.now.timeIntervalSince(l) > 0.28 { close() } }
         else { left = .now }
     }
+    private func close() { state.open = false; left = nil; entered = nil; panel.ignoresMouseEvents = true }
 
     // MARK: Menu
 
