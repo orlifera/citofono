@@ -3,7 +3,7 @@ import ServiceManagement
 import SwiftUI
 
 /// The window of the notch: as large as the open notch, clear, and deaf to the mouse except while the pointer is on the
-/// black shape, so that it never takes a click meant for the window beside it.
+/// glass, so that it never takes a click meant for the window beside it.
 @MainActor final class NotchController: NSObject {
     private let panel: NSPanel, state = NotchState()
     private var left: Date?, entered: Date?, calls = 0, ticks = 0, covered = false
@@ -19,34 +19,35 @@ import SwiftUI
         #if DEBUG
         // For pictures: CITOFONO_OPEN keeps the notch open, wherever the pointer is.
         if ProcessInfo.processInfo.environment["CITOFONO_OPEN"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.state.open = true }; return }
-        if ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"] != nil { return }
+        if ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"] != nil, ProcessInfo.processInfo.environment["CITOFONO_POINTER"] == nil { return }
         #endif
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.place() } }
         store.onChange.append { [weak self] in self?.place() }
         // Looking at the pointer a few times a second costs nothing measurable, and needs no permission.
         let t = Timer(timeInterval: 0.08, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.follow() } }; RunLoop.main.add(t, forMode: .common)
     }
+    /// Pictures are taken with invented sessions, wherever the screen is: over a full screen app too.
+    private let sample = ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"] != nil
     private var screen: CGRect { (NSScreen.screens.first ?? NSScreen.main)?.frame ?? .zero }
-    /// The window covers the largest notch there can be, ears included, wherever it sits along the edge.
+    /// The window covers the largest notch there can be, with room around it for the glass's shadow, and reaches the edge.
     private func place() {
-        let most = Notch.opened(sessions: Notch.most + 1), f = Notch.frame(most, on: screen, left: store.state.left, along: store.state.along)
-        panel.setFrame(f.insetBy(dx: 0, dy: -Notch.ear), display: true)
+        let s = screen, l = store.state.left, big = Notch.frame(Notch.largest, on: s, left: l, along: store.state.along), pad: CGFloat = 28
+        panel.setFrame(CGRect(x: l ? s.minX : big.minX - pad, y: big.minY - pad, width: big.width + Notch.gap + pad, height: big.height + 2 * pad), display: true)
     }
-    /// The black shape right now, on the screen. It grows from the middle of the window.
+    /// The glass right now, on the screen.
     private func shape(open: Bool) -> CGRect {
-        let n = ClaudeModel.shared.sessions.count, s = open ? Notch.opened(sessions: n) : Notch.closed(sessions: n), w = panel.frame
-        return CGRect(x: store.state.left ? w.minX : w.maxX - s.width, y: w.midY - s.height / 2, width: s.width, height: s.height)
+        Notch.frame(open ? Notch.opened(sessions: ClaudeModel.shared.sessions.count) : Notch.closed, on: screen, left: store.state.left, along: store.state.along)
     }
     private func follow() {
         let m = ClaudeModel.shared, down = NSEvent.pressedMouseButtons != 0
         var at = NSEvent.mouseLocation
         #if DEBUG
-        // For trials: CITOFONO_POINTER=x,y stands in for the pointer; the file named by CITOFONO_REPORT says what happened.
-        if let p = ProcessInfo.processInfo.environment["CITOFONO_POINTER"]?.split(separator: ",").compactMap({ Double($0) }), p.count == 2 { at = CGPoint(x: p[0], y: p[1]) }
+        // For trials: CITOFONO_POINTER names a file whose "x,y" stands in for the pointer; the file named by CITOFONO_REPORT says what happened.
+        if let f = ProcessInfo.processInfo.environment["CITOFONO_POINTER"] { let p = ((try? String(contentsOfFile: f, encoding: .utf8)) ?? "").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespacesAndNewlines)) }; at = p.count == 2 ? CGPoint(x: p[0], y: p[1]) : CGPoint(x: -9999, y: -9999) }
         if let r = ProcessInfo.processInfo.environment["CITOFONO_REPORT"] { try? "open \(state.open) deaf \(panel.ignoresMouseEvents) covered \(covered) tab \(shape(open: false))".write(toFile: r, atomically: true, encoding: .utf8) }
         #endif
         // A full screen app has the display to itself.
-        ticks += 1; if ticks % 6 == 1 { let c = FixedSpace.fullScreen; if c != covered { covered = c; panel.alphaValue = c ? 0 : 1; if c { close() } } }
+        ticks += 1; if ticks % 6 == 1, !sample { let c = FixedSpace.fullScreen; if c != covered { covered = c; panel.alphaValue = c ? 0 : 1; if c { close() } } }
         if covered { return }
         if m.calls != calls { calls = m.calls; if !state.open { state.calling = true; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.state.calling = false } } }
         if !state.open {

@@ -26,21 +26,40 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(Notch.lead(all), .asking); XCTAssertEqual(Notch.lead([done, work]), .working); XCTAssertEqual(Notch.lead([done]), .idle); XCTAssertNil(Notch.lead([]))
     }
     func testNotchSizes() {
-        XCTAssertEqual(Notch.closed(sessions: 0), CGSize(width: 7, height: 64)); XCTAssertEqual(Notch.closed(sessions: 1).height, 58); XCTAssertEqual(Notch.closed(sessions: 3), CGSize(width: 34, height: 74))
         XCTAssertEqual(Notch.opened(sessions: 0), Notch.opened(sessions: 1), "an empty notch has room for its one line")
         XCTAssertEqual(Notch.opened(sessions: 3).height - Notch.opened(sessions: 2).height, Notch.row)
-        XCTAssertEqual(Notch.opened(sessions: 40), Notch.opened(sessions: 8), "past seven rows there is one more line, however many are left")
-        XCTAssertEqual(Notch.opened(sessions: 8).height - Notch.opened(sessions: 7).height, 30)
+        XCTAssertEqual(Notch.opened(sessions: 40), Notch.largest, "past six rows there is one more line, however many are left")
+        XCTAssertEqual(Notch.largest.height - Notch.opened(sessions: 6).height, 28)
     }
-    func testNotchSitsOnTheEdge() {
-        let screen = CGRect(x: 0, y: 0, width: 1500, height: 1000), size = CGSize(width: 300, height: 200)
-        XCTAssertEqual(Notch.frame(size, on: screen, left: false, along: 0.5), CGRect(x: 1200, y: 400, width: 300, height: 200))
-        XCTAssertEqual(Notch.frame(size, on: screen, left: true, along: 0), CGRect(x: 0, y: 752, width: 300, height: 200))
-        XCTAssertEqual(Notch.frame(size, on: screen, left: false, along: 7).minY, 48, "never past the bottom margin"); XCTAssertEqual(Notch.frame(size, on: screen, left: false, along: -1).maxY, 952)
-        XCTAssertEqual(Notch.frame(size, on: CGRect(x: 0, y: 0, width: 400, height: 150), left: false, along: 0.5).maxY, 102, "a screen too short keeps it under the top margin")
-        let f = CGRect(x: 1466, y: 400, width: 34, height: 58)
-        XCTAssertEqual(Notch.hit(f, left: false, reach: 6), CGRect(x: 1460, y: 394, width: 80, height: 70)); XCTAssertTrue(Notch.hit(f, left: false, reach: 6).contains(CGPoint(x: 1500, y: 420)), "the last pixel of the screen counts")
-        XCTAssertEqual(Notch.hit(CGRect(x: 0, y: 400, width: 34, height: 58), left: true, reach: 6), CGRect(x: -40, y: 394, width: 80, height: 70))
+    func testNotchSitsBesideTheEdge() {
+        let screen = CGRect(x: 0, y: 0, width: 1500, height: 1000), tall = Notch.largest.height
+        let shut = Notch.frame(Notch.closed, on: screen, left: false, along: 0.5), wide = Notch.frame(Notch.opened(sessions: 2), on: screen, left: false, along: 0.5)
+        XCTAssertEqual(shut, CGRect(x: 1438, y: 454, width: 56, height: 92)); XCTAssertEqual(wide.maxX, 1494); XCTAssertEqual(wide.midY, shut.midY, "open or closed, the same middle")
+        XCTAssertEqual(Notch.frame(Notch.closed, on: screen, left: true, along: 0).minX, 6)
+        XCTAssertEqual(Notch.frame(Notch.largest, on: screen, left: true, along: 0).maxY, 952, "the largest one stops at the top margin")
+        XCTAssertEqual(Notch.frame(Notch.largest, on: screen, left: false, along: 7).minY, 48, "and at the bottom one"); XCTAssertEqual(Notch.frame(Notch.largest, on: screen, left: false, along: -1).maxY, 952)
+        XCTAssertEqual(Notch.frame(Notch.largest, on: CGRect(x: 0, y: 0, width: 400, height: 150), left: false, along: 0.5).maxY, 102, "a screen too short keeps it under the top margin"); XCTAssertGreaterThan(tall, 150)
+        let f = CGRect(x: 1438, y: 454, width: 56, height: 92)
+        XCTAssertEqual(Notch.hit(f, left: false, reach: 6), CGRect(x: 1432, y: 448, width: 102, height: 104)); XCTAssertTrue(Notch.hit(f, left: false, reach: 6).contains(CGPoint(x: 1499.5, y: 500)), "the last pixel of the screen counts")
+        XCTAssertEqual(Notch.hit(CGRect(x: 6, y: 454, width: 56, height: 92), left: true, reach: 6), CGRect(x: -34, y: 448, width: 102, height: 104))
+    }
+    func testUsage() throws {
+        let file = Data(#"{"id":"a","context":{"used_percentage":37,"context_window_size":1000000},"limits":{"seven_day":{"used_percentage":9,"resets_at":1799197200},"five_hour":{"used_percentage":140}},"model":"M","at":1798716427.4}"#.utf8)
+        let a = try XCTUnwrap(Reading.parse(file)), at = Date(timeIntervalSince1970: 1798716427.4), ends = Date(timeIntervalSince1970: 1799197200)
+        XCTAssertEqual(a, Reading(id: "a", context: 37, week: .init(used: 9, ends: ends), hours: .init(used: 100, ends: nil), at: at))
+        let bare = try XCTUnwrap(Reading.parse(Data(#"{"id":"b","context":null,"limits":null,"at":1798716500}"#.utf8))); XCTAssertNil(bare.context); XCTAssertNil(bare.week); XCTAssertNil(bare.hours)
+        for bad in ["oops", "[]", #"{"id":"","at":1}"#, #"{"id":"x"}"#, #"{"id":"x","at":"soon"}"#] { XCTAssertNil(Reading.parse(Data(bad.utf8))) }
+        XCTAssertNil(Reading.parse(Data(#"{"id":"x","at":1,"limits":{"seven_day":{"resets_at":5}}}"#.utf8))?.week, "a limit without a percentage is no limit")
+        let old = Reading(id: "c", context: 80, week: .init(used: 55, ends: ends), hours: nil, at: at.addingTimeInterval(-900)), all = [old, bare, a]
+        XCTAssertEqual(Usage.latest(all, \.week, now: at), .init(used: 9, ends: ends), "the newest reading that has one"); XCTAssertEqual(Usage.latest(all, \.hours, now: at)?.used, 100, "no end known: it still counts")
+        XCTAssertNil(Usage.latest(all, \.week, now: ends), "after the week has ended the old number says nothing"); XCTAssertNil(Usage.latest([bare], \.week, now: at))
+        XCTAssertEqual(Usage.context(all, of: "c"), 80); XCTAssertNil(Usage.context(all, of: "b")); XCTAssertNil(Usage.context(all, of: "nobody"))
+        XCTAssertEqual([0, 69.9, 70, 89.9, 90, 100].map(Usage.level), [.fine, .fine, .high, .high, .full, .full])
+        XCTAssertEqual([Usage.percent(9.4), Usage.percent(99.5), Usage.percent(nil)], ["9%", "100%", "–"])
+        var utc = Calendar(identifier: .gregorian); utc.timeZone = TimeZone(identifier: "UTC")!; utc.locale = Locale(identifier: "en_US")
+        XCTAssertEqual(Usage.resets(ends, now: at, calendar: utc), "resets Wed"); XCTAssertEqual(Usage.resets(ends, now: ends.addingTimeInterval(-7300), calendar: utc), "resets in 2 h")
+        XCTAssertEqual(Usage.resets(ends, now: ends.addingTimeInterval(-600)), "resets in 10 min"); XCTAssertEqual(Usage.resets(ends, now: ends.addingTimeInterval(-5)), "resets in 1 min")
+        XCTAssertEqual(Usage.resets(ends, now: ends), ""); XCTAssertEqual(Usage.resets(nil, now: at), "")
     }
     func testSettings() throws {
         XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)), AppState())
