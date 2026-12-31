@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor final class NotchController: NSObject {
     private let panel: NSPanel, state = NotchState()
     private var left: Date?, entered: Date?, calls = 0, ticks = 0, covered = false
+    /// Until when the notch stays open by itself, after a session started to ask.
+    private var held: Date?
 
     override init() {
         panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -49,16 +51,18 @@ import SwiftUI
         // A full screen app has the display to itself.
         ticks += 1; if ticks % 6 == 1, !sample { let c = FixedSpace.fullScreen; if c != covered { covered = c; panel.alphaValue = c ? 0 : 1; if c { close() } } }
         if covered { return }
-        if m.calls != calls { calls = m.calls; if !state.open { state.calling = true; DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.state.calling = false } } }
+        // A session asks: the notch opens by itself and stays a while, so that the question is seen without going to look for it.
+        if m.calls != calls { calls = m.calls; held = .now.addingTimeInterval(8); if !state.open { state.open = true; left = nil; entered = nil; panel.ignoresMouseEvents = false } }
         if !state.open {
             // Not during a drag along the edge, and not for a pointer that only passes: it has to stay a moment.
             guard !down, Notch.hit(shape(open: false), left: store.state.left, reach: 6).contains(at) else { entered = nil; return }
             if let e = entered { if Date.now.timeIntervalSince(e) >= 0.12 { state.open = true; state.calling = false; left = nil; entered = nil; panel.ignoresMouseEvents = false } } else { entered = .now }
-        } else if Notch.hit(shape(open: true), left: store.state.left, reach: 14).contains(at) || down { left = nil }
+        } else if Notch.hit(shape(open: true), left: store.state.left, reach: 14).contains(at) { left = nil; held = nil } // once the pointer has come, it closes when the pointer leaves
+        else if down && held == nil || held.map({ $0 > .now }) == true { left = nil }
         else if let l = left { if Date.now.timeIntervalSince(l) > 0.28 { close() } }
         else { left = .now }
     }
-    private func close() { state.open = false; left = nil; entered = nil; panel.ignoresMouseEvents = true }
+    private func close() { held = nil; state.open = false; left = nil; entered = nil; panel.ignoresMouseEvents = true }
 
     // MARK: Menu
 
@@ -67,7 +71,7 @@ import SwiftUI
         func add(_ title: String, _ on: Bool, _ action: Selector) { let i = NSMenuItem(title: title, action: action, keyEquivalent: ""); i.target = self; i.state = on ? .on : .off; m.addItem(i) }
         add("On the Left Edge", s.left, #selector(toLeft)); add("On the Right Edge", !s.left, #selector(toRight)); m.addItem(.separator())
         add("Near the Top", s.along < 0.34, #selector(toTop)); add("In the Middle", s.along >= 0.34 && s.along <= 0.66, #selector(toMiddle)); add("Near the Bottom", s.along > 0.66, #selector(toBottom)); m.addItem(.separator())
-        add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(login)); m.addItem(.separator())
+        add("Notify When Claude Asks", s.notify, #selector(notify)); add("Open at Login", SMAppService.mainApp.status == .enabled, #selector(login)); m.addItem(.separator())
         add("Quit Citofono", false, #selector(quit))
         m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
@@ -76,6 +80,7 @@ import SwiftUI
     @objc private func toTop() { store.update { $0.along = 0.18 } }
     @objc private func toMiddle() { store.update { $0.along = 0.5 } }
     @objc private func toBottom() { store.update { $0.along = 0.82 } }
+    @objc private func notify() { store.update { $0.notify.toggle() } }
     @objc private func login() { if SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.unregister() } else { try? SMAppService.mainApp.register() } }
     @objc private func quit() { NSApp.terminate(nil) }
 }

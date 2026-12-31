@@ -12,7 +12,9 @@ Closed, it is a small piece of glass beside the edge of the screen: a ring that 
 
 Move the pointer onto it and it opens. At the top is the week: how much is used, when it starts again, and the five hour limit. Under it, each session with the icon of the app it runs in, its project, what you asked and for how long, and how full its context is. Click a session to bring its app forward.
 
-Right-click the notch to move it to the other edge, nearer the top or the bottom, to open it at login, or to quit.
+When a session starts to ask you something, the notch opens by itself for a few seconds and a notification arrives; a click on the notification brings the session's app forward. macOS asks once whether Citofono may notify.
+
+Right-click the notch to turn the notifications off, to move it to the other edge, nearer the top or the bottom, to open it at login, or to quit.
 
 ## Where the numbers come from
 

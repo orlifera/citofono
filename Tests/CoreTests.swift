@@ -64,6 +64,7 @@ final class CoreTests: XCTestCase {
     func testSettings() throws {
         XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data("{}".utf8)), AppState())
         XCTAssertEqual(try JSONDecoder().decode(AppState.self, from: Data(#"{"left":true,"along":9}"#.utf8)).along, 1)
+        XCTAssertTrue(AppState().notify); XCTAssertFalse(try JSONDecoder().decode(AppState.self, from: Data(#"{"notify":false}"#.utf8)).notify)
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString); defer { try? FileManager.default.removeItem(at: dir) }
         let s = Store(folder: dir); var told = 0; s.onChange.append { told += 1 }
         s.update { $0.left = true }; s.update { $0.left = true }; XCTAssertEqual(told, 1); XCTAssertTrue(Store(folder: dir).state.left)

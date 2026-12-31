@@ -22,12 +22,18 @@ import Observation
     @ObservationIgnored private let status = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Citofono/Status", isDirectory: true)
     @ObservationIgnored private var icons: [String: NSImage] = [:]
     @ObservationIgnored private var ticks = 0
+    /// Sessions that were already asking when Citofono opened are not news.
+    @ObservationIgnored private var started = false
 
     func start() {
         #if DEBUG
-        if let n = ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"].flatMap(Int.init) { recorded = true; sessions = Array(Self.sample.prefix(n)); readings = n == 0 ? [] : Self.sampleReadings; return }
+        if let n = ProcessInfo.processInfo.environment["CITOFONO_SAMPLE"].flatMap(Int.init) { recorded = true; sessions = Array(Self.sample.prefix(n)); readings = n == 0 ? [] : Self.sampleReadings
+            // For trials: with CITOFONO_ASK the second invented session starts to ask after two seconds.
+            if ProcessInfo.processInfo.environment["CITOFONO_ASK"] != nil, n > 1 { Notifier.shared.start(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.sessions[1].state = .asking; self.calls += 1; Notifier.shared.asks(self.sessions[1]) } }
+            return
+        }
         #endif
-        refresh(); every(2) { [weak self] in self?.refresh() }
+        Notifier.shared.start(); refresh(); started = true; every(2) { [weak self] in self?.refresh() }
     }
     private func refresh() {
         // The readings change with each message at most, and only the week's are worth a look.
@@ -42,7 +48,9 @@ import Observation
         let live = Claude.sorted((all ?? []).filter { $0.pathExtension == "json" }.prefix(64).compactMap { (try? Data(contentsOf: $0)).flatMap(ClaudeSession.parse) }.filter { kill($0.pid, 0) == 0 || errno == EPERM })
         if live != sessions {
             let before = Set(sessions.filter { $0.state == .asking }.map(\.id))
-            if live.contains(where: { $0.state == .asking && !before.contains($0.id) }) { calls += 1 }
+            let new = live.filter { $0.state == .asking && !before.contains($0.id) }
+            if started { if !new.isEmpty { calls += 1 }; new.forEach(Notifier.shared.asks) }
+            Notifier.shared.settled(before.filter { id in !live.contains { $0.id == id && $0.state == .asking } })
             sessions = live; now = .now
         } else if !live.isEmpty, Date.now.timeIntervalSince(now) >= 30 { now = .now }
     }
